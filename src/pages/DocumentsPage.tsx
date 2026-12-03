@@ -315,14 +315,14 @@ export default function DocumentsPage() {
   const selectedJobLabel = useMemo(() => {
     if (!selectedJobId) return ""
     const j = jobMap.get(selectedJobId)
-    return j ? `${j.file_number} • ${j.zone}` : selectedJobId
+    return j ? `${j.file_number} • ${j.zone}${j.bl_awb ? ` • BL/AWB: ${j.bl_awb}` : ""}` : selectedJobId
   }, [jobMap, selectedJobId])
 
   const filteredJobOptions = useMemo(() => {
     const term = jobSearch.trim().toLowerCase()
     if (!term) return jobs
     return jobs.filter((j) => {
-      const label = `${j.file_number} ${j.zone}`.toLowerCase()
+      const label = `${j.file_number} ${j.zone} ${j.bl_awb ?? ""}`.toLowerCase()
       return label.includes(term)
     })
   }, [jobs, jobSearch])
@@ -387,15 +387,19 @@ export default function DocumentsPage() {
             const value = e.target.value
             setJobSearch(value)
 
-            const exactMatch = jobs.find((j) => `${j.file_number} — ${j.zone}`.toLowerCase() === value.toLowerCase())
+            const exactMatch = jobs.find((j) =>
+              `${j.file_number} — ${j.zone}${j.bl_awb ? ` — BL/AWB: ${j.bl_awb}` : ""}`.toLowerCase() === value.toLowerCase() ||
+              String(j.bl_awb ?? "").toLowerCase() === value.trim().toLowerCase()
+            )
             setSelectedJobId(exactMatch ? String(exactMatch.id) : "")
           }}
-          placeholder="Search and select job..."
+          aria-label="Search jobs by file number or BL/AWB"
+          placeholder="Search jobs by file number, BL/AWB, or zone..."
           disabled={loading || busy}
         />
         <datalist id="documents-job-options">
           {filteredJobOptions.map((j) => (
-            <option key={j.id} value={`${j.file_number} — ${j.zone}`} />
+            <option key={j.id} value={`${j.file_number} — ${j.zone}${j.bl_awb ? ` — BL/AWB: ${j.bl_awb}` : ""}`} />
           ))}
         </datalist>
         {selectedJobLabel ? <div className="mt-1 text-xs text-slate-600">{selectedJobLabel}</div> : null}
@@ -444,7 +448,7 @@ export default function DocumentsPage() {
                     <option value="">Select job</option>
                     {jobs.map((j) => (
                       <option key={j.id} value={String(j.id)}>
-                        {j.file_number} — {j.zone}
+                        {j.file_number} — {j.zone}{j.bl_awb ? ` — BL/AWB: ${j.bl_awb}` : ""}
                       </option>
                     ))}
                   </select>

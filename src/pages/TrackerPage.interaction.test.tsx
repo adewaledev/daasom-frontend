@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import TrackerPage from "./TrackerPage"
 
 const {
@@ -31,6 +31,8 @@ vi.mock("../state/auth", () => ({
 }))
 
 describe("TrackerPage interaction", () => {
+  afterEach(cleanup)
+
   beforeEach(() => {
     vi.clearAllMocks()
 
@@ -38,9 +40,22 @@ describe("TrackerPage interaction", () => {
       {
         job_id: "job-001",
         file_number: "FILE-001",
+        bl_awb: "AWB-SEARCH-001",
         client_code: "CL001",
         client_name: "Acme Client",
         zone: "DUTY",
+        tracker_completed: false,
+        tracker_completed_at: null,
+        tracker_completed_by: null,
+        tracker_entries: [],
+      },
+      {
+        job_id: "job-002",
+        file_number: "FILE-002",
+        bl_awb: "AWB-OTHER-002",
+        client_code: "CL002",
+        client_name: "Other Client",
+        zone: "FREE",
         tracker_completed: false,
         tracker_completed_at: null,
         tracker_completed_by: null,
@@ -88,5 +103,25 @@ describe("TrackerPage interaction", () => {
     expect(screen.getByText("Page 2 of 2")).toBeTruthy()
     expect(screen.getByText("Showing 11-15 of 15")).toBeTruthy()
     expect(screen.getByText("note-12")).toBeTruthy()
+  })
+
+  it("finds tracker jobs by BL/AWB", async () => {
+    render(<TrackerPage />)
+
+    await waitFor(() => expect(listTrackerJobsMock).toHaveBeenCalled())
+
+    fireEvent.change(screen.getByRole("textbox", { name: /Search tracker by file number/i }), {
+      target: { value: "AWB-SEARCH-001" },
+    })
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Jobs (1)" })).toBeTruthy()
+      expect(screen.getAllByText("FILE-001").length).toBeGreaterThan(0)
+      expect(screen.queryByText("FILE-002")).toBeNull()
+    })
+    fireEvent.click(screen.getAllByRole("button", { name: "View" })[0])
+
+    expect(await screen.findByText("FILE-001 — Acme Client")).toBeTruthy()
+    expect(listTrackerEntriesMock).toHaveBeenCalledWith("job-001")
   })
 })

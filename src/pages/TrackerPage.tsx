@@ -170,9 +170,10 @@ export default function TrackerPage() {
       const term = searchTerm.toLowerCase()
       result = result.filter(
         (j) =>
-          j.file_number.toLowerCase().includes(term) ||
-          j.client_code.toLowerCase().includes(term) ||
-          j.client_name.toLowerCase().includes(term)
+          String(j.file_number ?? "").toLowerCase().includes(term) ||
+          String(j.bl_awb ?? "").toLowerCase().includes(term) ||
+          String(j.client_code ?? "").toLowerCase().includes(term) ||
+          String(j.client_name ?? "").toLowerCase().includes(term)
       )
     }
 
@@ -210,19 +211,24 @@ export default function TrackerPage() {
     if (!searchTerm.trim()) return []
 
     const term = searchTerm.toLowerCase()
-    const suggestions: Array<{ type: "file" | "client_code" | "client_name"; value: string; job: TrackerJobRow }> = []
+    const suggestions: Array<{ type: "file" | "bl_awb" | "client_code" | "client_name"; value: string; job: TrackerJobRow }> = []
     const seen = new Set<string>()
 
     for (const job of jobs) {
-      if (job.file_number.toLowerCase().includes(term) && !seen.has(`file:${job.file_number}`)) {
+      if (String(job.file_number ?? "").toLowerCase().includes(term) && !seen.has(`file:${job.file_number}`)) {
         suggestions.push({ type: "file", value: job.file_number, job })
         seen.add(`file:${job.file_number}`)
       }
-      if (job.client_code.toLowerCase().includes(term) && !seen.has(`code:${job.client_code}`)) {
+      const blAwb = String(job.bl_awb ?? "")
+      if (blAwb.toLowerCase().includes(term) && blAwb && !seen.has(`bl_awb:${blAwb}`)) {
+        suggestions.push({ type: "bl_awb", value: blAwb, job })
+        seen.add(`bl_awb:${blAwb}`)
+      }
+      if (String(job.client_code ?? "").toLowerCase().includes(term) && !seen.has(`code:${job.client_code}`)) {
         suggestions.push({ type: "client_code", value: job.client_code, job })
         seen.add(`code:${job.client_code}`)
       }
-      if (job.client_name.toLowerCase().includes(term) && !seen.has(`name:${job.client_name}`)) {
+      if (String(job.client_name ?? "").toLowerCase().includes(term) && !seen.has(`name:${job.client_name}`)) {
         suggestions.push({ type: "client_name", value: job.client_name, job })
         seen.add(`name:${job.client_name}`)
       }
@@ -467,7 +473,8 @@ export default function TrackerPage() {
         <div className="flex gap-3 items-center relative">
           <input
             type="text"
-            placeholder="Search by file number, client code, or client name..."
+            aria-label="Search tracker by file number, BL/AWB, or client"
+            placeholder="Search by file number, BL/AWB, client code, or client name..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             onFocus={() => setShowSuggestions(true)}
@@ -490,11 +497,13 @@ export default function TrackerPage() {
                   <div className="flex items-center gap-2">
                     <span className={`px-2 py-0.5 rounded text-xs font-semibold ${suggestion.type === "file"
                       ? "bg-blue-100 text-blue-700"
+                      : suggestion.type === "bl_awb"
+                        ? "bg-violet-100 text-violet-700"
                       : suggestion.type === "client_code"
                         ? "bg-violet-100 text-violet-700"
                         : "bg-green-100 text-green-700"
                       }`}>
-                      {suggestion.type === "file" ? "FILE" : suggestion.type === "client_code" ? "CODE" : "NAME"}
+                      {suggestion.type === "file" ? "FILE" : suggestion.type === "bl_awb" ? "BL/AWB" : suggestion.type === "client_code" ? "CODE" : "NAME"}
                     </span>
                     <span className="text-slate-800">{suggestion.value}</span>
                     <span className="text-slate-600 text-xs ml-auto">{suggestion.job.file_number}</span>

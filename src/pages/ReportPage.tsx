@@ -15,7 +15,6 @@ import AlertBanner from "../components/AlertBanner"
 import PageHeader from "../components/PageHeader"
 import PaginationControls from "../components/PaginationControls"
 import SearchPanel from "../components/SearchPanel"
-import SurfaceCard from "../components/SurfaceCard"
 
 function extractErrorMessage(err: any): string {
   if (!err?.response?.status) return "Network error. Backend may be unavailable."
@@ -394,9 +393,10 @@ export default function ReportPage() {
     return jobs.filter((job) => {
       const client = clientMap.get(String(job.client))
       const fileMatch = job.file_number.toLowerCase().includes(term)
+      const blAwbMatch = String(job.bl_awb ?? "").toLowerCase().includes(term)
       const clientNameMatch = client?.client_name.toLowerCase().includes(term) ?? false
       const clientCodeMatch = client?.client_code?.toLowerCase().includes(term) ?? false
-      return fileMatch || clientNameMatch || clientCodeMatch
+      return fileMatch || blAwbMatch || clientNameMatch || clientCodeMatch
     })
   }, [jobs, searchTerm, clientMap])
 
@@ -411,6 +411,7 @@ export default function ReportPage() {
       const client = clientMap.get(String(job.client))
       const candidates = [
         { value: job.file_number, label: `File: ${job.file_number}` },
+        { value: String(job.bl_awb ?? ""), label: `BL/AWB: ${String(job.bl_awb ?? "")}` },
         { value: client?.client_name || "", label: `Client: ${client?.client_name || ""}` },
       ]
 
@@ -907,8 +908,8 @@ export default function ReportPage() {
         <div className="relative">
           <input
             type="text"
-            aria-label="Search report by file number or client"
-            placeholder="Search by file number or client..."
+            aria-label="Search report by file number, BL/AWB, or client"
+            placeholder="Search by file number, BL/AWB, or client..."
             value={searchTerm}
             onChange={(e) => {
               setSearchTerm(e.target.value)

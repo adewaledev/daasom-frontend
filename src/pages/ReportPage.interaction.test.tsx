@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import ReportPage from "./ReportPage"
 
 const {
@@ -47,6 +47,8 @@ function pad(n: number) {
 }
 
 describe("ReportPage interaction", () => {
+  afterEach(cleanup)
+
   beforeEach(() => {
     vi.clearAllMocks()
 
@@ -68,7 +70,7 @@ describe("ReportPage interaction", () => {
         date: `2026-03-${pad(i + 1)}`,
         file_number: `FILE-${pad(i + 1)}`,
         quantity: 1,
-        bl_awb: "",
+        bl_awb: i === 0 ? "BL-SEARCH-001" : "",
         weight_kg: null,
         container_40ft: 0,
         container_20ft: 0,
@@ -221,5 +223,17 @@ describe("ReportPage interaction", () => {
       expect(within(receiptsModal).getByText("Showing 11-12 of 12")).toBeTruthy()
       expect(within(receiptsModal).getByText("REF-1")).toBeTruthy()
     })
+  })
+
+  it("filters report data by BL/AWB", async () => {
+    render(<ReportPage />)
+
+    await waitFor(() => expect(listJobsMock).toHaveBeenCalled())
+
+    fireEvent.change(screen.getByRole("textbox", { name: /Search report by file number/i }), {
+      target: { value: "BL-SEARCH-001" },
+    })
+
+    expect(await screen.findByText('Showing 1 job matching "BL-SEARCH-001".')).toBeTruthy()
   })
 })

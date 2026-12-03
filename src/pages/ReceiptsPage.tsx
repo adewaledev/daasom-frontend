@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
+import type { Job } from "../api/jobs"
+import { listJobs } from "../api/jobs"
 import type { Invoice } from "../api/invoices"
 import { listInvoices, markInvoicePaid, markInvoicePartial, refreshInvoiceTotals, updateInvoice } from "../api/invoices"
 import type { Receipt } from "../api/receipts"
@@ -99,6 +101,7 @@ function includesQuery(parts: Array<string | undefined | null>, query: string): 
 
 export default function ReceiptsPage() {
   const { can, roleLabel } = useAuth()
+  const [jobs, setJobs] = useState<Job[]>([])
   const [invoices, setInvoices] = useState<Invoice[]>([])
   const [receipts, setReceipts] = useState<Receipt[]>([])
   const [search, setSearch] = useState("")
@@ -125,6 +128,12 @@ export default function ReceiptsPage() {
     return m
   }, [invoices])
 
+  const jobMap = useMemo(() => {
+    const m = new Map<string, Job>()
+    for (const job of jobs) m.set(String(job.id), job)
+    return m
+  }, [jobs])
+
   const title = useMemo(() => (editing ? "Edit Receipt" : "Create Receipt"), [editing])
 
   const paidTotalsByInvoice = useMemo(() => {
@@ -148,9 +157,12 @@ export default function ReceiptsPage() {
 
     return receipts.filter((r) => {
       const inv = invoiceMap.get(String(r.invoice))
+      const job = inv ? jobMap.get(String(inv.job)) : null
       return includesQuery(
         [
           inv?.invoice_number,
+          job?.file_number,
+          job?.bl_awb,
           r.currency,
           formatAmountWithCommas(String(r.amount ?? "")),
           r.payment_date,
@@ -161,11 +173,13 @@ export default function ReceiptsPage() {
         q,
       )
     })
-  }, [invoiceMap, receipts, search])
+  }, [invoiceMap, jobMap, receipts, search])
 
-  function invoiceOptionLabel(inv: Invoice): string {
-    return `${inv.invoice_number} — ${inv.currency} ${formatAmountWithCommas(String(getExpectedInvoiceTotal(inv)))} — ${inv.status}`
-  }
+  const invoiceOptionLabel = useCallback((inv: Invoice): string => {
+    const job = jobMap.get(String(inv.job))
+    const jobReference = job ? ` — ${job.file_number}${job.bl_awb ? ` — BL/AWB: ${job.bl_awb}` : ""}` : ""
+    return `${inv.invoice_number} — ${inv.currency} ${formatAmountWithCommas(String(getExpectedInvoiceTotal(inv)))} — ${inv.status}${jobReference}`
+  }, [jobMap])
 
   const filteredInvoiceOptions = useMemo(() => {
     const q = invoiceSearch.trim().toLowerCase()
@@ -174,9 +188,11 @@ export default function ReceiptsPage() {
       const label = invoiceOptionLabel(inv).toLowerCase()
       const number = String(inv.invoice_number ?? "").toLowerCase()
       const status = String(inv.status ?? "").toLowerCase()
-      return label.includes(q) || number.includes(q) || status.includes(q)
+      const job = jobMap.get(String(inv.job))
+      const blAwb = String(job?.bl_awb ?? "").toLowerCase()
+      return label.includes(q) || number.includes(q) || status.includes(q) || blAwb.includes(q)
     })
-  }, [invoiceSearch, invoices])
+  }, [invoiceSearch, invoices, invoiceOptionLabel, jobMap])
 
   const searchSuggestions = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -187,8 +203,11 @@ export default function ReceiptsPage() {
 
     for (const r of receipts) {
       const inv = invoiceMap.get(String(r.invoice))
+      const job = inv ? jobMap.get(String(inv.job)) : null
       const candidates = [
         inv?.invoice_number,
+        job?.file_number,
+        job?.bl_awb,
         r.currency,
         formatAmountWithCommas(String(r.amount ?? "")),
         r.payment_date,
@@ -212,7 +231,7 @@ export default function ReceiptsPage() {
     }
 
     return suggestions
-  }, [receipts, invoiceMap, search])
+  }, [receipts, invoiceMap, jobMap, search])
 
   const totalPages = useMemo(() => {
     return Math.max(1, Math.ceil(filteredReceipts.length / itemsPerPage))
@@ -236,7 +255,8 @@ export default function ReceiptsPage() {
     setInfo("")
     setLoading(true)
     try {
-      const [inv, r] = await Promise.all([listInvoices(), listReceipts()])
+      const [j, inv, r] = await Promise.all([listJobs(), listInvoices(), listReceipts()])
+      setJobs(j)
       setInvoices(inv)
       setReceipts(r)
     } catch (err: any) {
@@ -428,7 +448,8 @@ export default function ReceiptsPage() {
             }}
             onFocus={() => setShowSuggestions(true)}
             onBlur={() => window.setTimeout(() => setShowSuggestions(false), 150)}
-            placeholder="Search receipts..."
+            aria-label="Search receipts by BL/AWB or details"
+            placeholder="Search receipts by BL/AWB, invoice, or details..."
           />
 
           {search ? (

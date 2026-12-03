@@ -130,6 +130,7 @@ export default function ExpensesPage() {
         [
           j?.file_number,
           j?.zone,
+          j?.bl_awb,
           x.category,
           x.description,
           x.currency,
@@ -153,6 +154,7 @@ export default function ExpensesPage() {
       const j = jobMap.get(String(x.job))
       const candidates = [
         j?.file_number,
+        j?.bl_awb,
         j ? `${j.file_number} — ${j.zone}` : null,
         x.category,
         x.description,
@@ -362,7 +364,7 @@ export default function ExpensesPage() {
             }}
             onFocus={() => setShowSuggestions(true)}
             onBlur={() => window.setTimeout(() => setShowSuggestions(false), 150)}
-            placeholder="Search expenses..."
+            placeholder="Search expenses by BL/AWB or details..."
           />
 
           {search ? (
@@ -472,7 +474,7 @@ export default function ExpensesPage() {
                   <option value="">Select job…</option>
                   {jobs.map((j) => (
                     <option key={j.id} value={String(j.id)}>
-                      {j.file_number} — {j.zone}
+                      {j.file_number} — {j.zone}{j.bl_awb ? ` — BL/AWB: ${j.bl_awb}` : ""}
                     </option>
                   ))}
                 </select>

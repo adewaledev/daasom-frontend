@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import JobsPage from "./JobsPage"
 
 const {
@@ -61,6 +61,8 @@ function createJob(index: number, zone: "DUTY" | "FREE") {
 }
 
 describe("JobsPage interaction", () => {
+  afterEach(cleanup)
+
   beforeEach(() => {
     vi.clearAllMocks()
 
@@ -113,6 +115,26 @@ describe("JobsPage interaction", () => {
     await waitFor(() => {
       expect(screen.getAllByText("Page 1 of 2").length).toBeGreaterThan(0)
       expect(screen.getAllByText("Showing 1-10 of 12").length).toBeGreaterThan(0)
+    })
+  })
+
+  it("finds jobs by BL/AWB", async () => {
+    const jobs = Array.from({ length: 24 }, (_, i) => createJob(i + 1, i < 12 ? "DUTY" : "FREE"))
+    jobs[0] = { ...jobs[0], bl_awb: "BL-SEARCH-001" }
+    listJobsMock.mockResolvedValue(jobs)
+
+    render(<JobsPage />)
+
+    await waitFor(() => expect(listJobsMock).toHaveBeenCalled())
+
+    fireEvent.change(screen.getByRole("textbox", { name: /Search jobs by file number/i }), {
+      target: { value: "BL-SEARCH-001" },
+    })
+
+    await waitFor(() => {
+      expect(screen.getByText("1 total")).toBeTruthy()
+      expect(screen.getAllByText("FILE-001").length).toBeGreaterThan(0)
+      expect(screen.queryByText("FILE-002")).toBeNull()
     })
   })
 })

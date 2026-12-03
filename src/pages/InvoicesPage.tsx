@@ -196,6 +196,7 @@ export default function InvoicesPage() {
           x.notes,
           j?.file_number,
           j?.zone,
+          j?.bl_awb,
         ],
         q,
       )
@@ -218,6 +219,7 @@ export default function InvoicesPage() {
         formatAmountWithCommas(pickInvoiceAmount(x)),
         x.notes,
         j?.file_number,
+        j?.bl_awb,
         j ? `${j.file_number} — ${j.zone}` : null,
       ]
 
@@ -282,7 +284,7 @@ export default function InvoicesPage() {
   }
 
   function jobOptionLabel(job: Job) {
-    return `${job.file_number} — ${job.zone}`
+    return `${job.file_number} — ${job.zone}${job.bl_awb ? ` — BL/AWB: ${job.bl_awb}` : ""}`
   }
 
   const filteredJobOptions = useMemo(() => {
@@ -291,8 +293,9 @@ export default function InvoicesPage() {
     return jobs.filter((j) => {
       const file = String(j.file_number ?? "").toLowerCase()
       const zone = String(j.zone ?? "").toLowerCase()
+      const blAwb = String(j.bl_awb ?? "").toLowerCase()
       const label = jobOptionLabel(j).toLowerCase()
-      return file.includes(q) || zone.includes(q) || label.includes(q)
+      return file.includes(q) || zone.includes(q) || blAwb.includes(q) || label.includes(q)
     })
   }, [jobs, jobSearch])
 
@@ -341,8 +344,9 @@ export default function InvoicesPage() {
     const exactMatch = jobs.find((j) => {
       const label = jobOptionLabel(j).toLowerCase()
       const fileOnly = String(j.file_number ?? "").toLowerCase()
+      const blAwbOnly = String(j.bl_awb ?? "").toLowerCase()
       const v = value.trim().toLowerCase()
-      return label === v || fileOnly === v
+      return label === v || fileOnly === v || blAwbOnly === v
     })
 
     if (exactMatch) {
@@ -476,7 +480,7 @@ export default function InvoicesPage() {
             }}
             onFocus={() => setShowSuggestions(true)}
             onBlur={() => window.setTimeout(() => setShowSuggestions(false), 150)}
-            placeholder="Search invoices..."
+            placeholder="Search invoices by invoice number, BL/AWB, or details..."
           />
 
           {search ? (

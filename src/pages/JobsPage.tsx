@@ -201,10 +201,11 @@ export default function JobsPage() {
       const term = searchTerm.toLowerCase()
       result = result.filter((j) => {
         const fileMatch = j.file_number?.toLowerCase().includes(term)
+        const blAwbMatch = j.bl_awb?.toLowerCase().includes(term)
         const client = clientMap.get(String(j.client))
         const clientNameMatch = client?.client_name?.toLowerCase().includes(term)
         const clientCodeMatch = client?.client_code?.toLowerCase().includes(term)
-        return fileMatch || clientNameMatch || clientCodeMatch
+        return fileMatch || blAwbMatch || clientNameMatch || clientCodeMatch
       })
     }
 
@@ -229,7 +230,7 @@ export default function JobsPage() {
     if (!searchTerm.trim()) return []
 
     const term = searchTerm.toLowerCase()
-    const suggestions: Array<{ type: "file" | "client"; value: string; label: string }> = []
+    const suggestions: Array<{ type: "file" | "bl_awb" | "client"; value: string; label: string }> = []
     const seen = new Set<string>()
 
     // Collect file numbers
@@ -242,6 +243,17 @@ export default function JobsPage() {
             type: "file",
             value: job.file_number,
             label: `File: ${job.file_number}`,
+          })
+        }
+      }
+      if (job.bl_awb && job.bl_awb.toLowerCase().includes(term)) {
+        const key = `bl_awb:${job.bl_awb}`
+        if (!seen.has(key)) {
+          seen.add(key)
+          suggestions.push({
+            type: "bl_awb",
+            value: job.bl_awb,
+            label: `BL/AWB: ${job.bl_awb}`,
           })
         }
       }
@@ -522,9 +534,9 @@ export default function JobsPage() {
           <div className="relative">
             <input
               type="text"
-              aria-label="Search jobs by file number or client name"
+              aria-label="Search jobs by file number, BL/AWB, or client name"
               className="w-full bg-white text-slate-900 border border-slate-200 rounded-lg pl-10 pr-10 py-2.5 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="Search by file number or client name..."
+              placeholder="Search by file number, BL/AWB, or client name..."
               value={searchTerm}
               onChange={(e) => handleSearchChange(e.target.value)}
               onFocus={() => setShowSuggestions(true)}
@@ -569,9 +581,11 @@ export default function JobsPage() {
                 >
                   <span className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-semibold ${suggestion.type === "file"
                     ? "bg-blue-100 text-blue-700"
-                    : "bg-green-100 text-green-700"
+                    : suggestion.type === "bl_awb"
+                      ? "bg-violet-100 text-violet-700"
+                      : "bg-green-100 text-green-700"
                     }`}>
-                    {suggestion.type === "file" ? "FILE" : "CLIENT"}
+                    {suggestion.type === "file" ? "FILE" : suggestion.type === "bl_awb" ? "BL/AWB" : "CLIENT"}
                   </span>
                   <span className="text-slate-900">{suggestion.label}</span>
                 </button>

@@ -47,6 +47,7 @@ export default function LedgerPage() {
   const [selectedJobId, setSelectedJobId] = useState<string>(
     () => sessionStorage.getItem("ledger_selected_job") ?? "",
   )
+  const [jobSearch, setJobSearch] = useState("")
 
   const [entries, setEntries] = useState<LedgerEntry[]>([])
   const [loading, setLoading] = useState(true)
@@ -64,6 +65,14 @@ export default function LedgerPage() {
   }, [jobs])
 
   const selectedJob = useMemo(() => jobMap.get(selectedJobId) ?? null, [jobMap, selectedJobId])
+  const filteredJobs = useMemo(() => {
+    const query = jobSearch.trim().toLowerCase()
+    if (!query) return jobs
+    return jobs.filter((job) =>
+      String(job.id) === selectedJobId ||
+      `${job.file_number} ${job.zone} ${job.bl_awb ?? ""}`.toLowerCase().includes(query)
+    )
+  }, [jobs, jobSearch, selectedJobId])
 
   function parseAmt(raw: string | number | undefined | null): number {
     const n = Number(String(raw ?? "").replace(/,/g, "").trim())
@@ -195,6 +204,15 @@ export default function LedgerPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
           <div className="md:col-span-2">
             <label className="block text-sm font-semibold text-slate-700 mb-1">Job</label>
+            <input
+              type="search"
+              aria-label="Search ledger jobs by file number or BL/AWB"
+              className="mb-2 w-full bg-white text-slate-900 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              value={jobSearch}
+              onChange={(e) => setJobSearch(e.target.value)}
+              placeholder="Search jobs by file number, BL/AWB, or zone..."
+              disabled={loading}
+            />
             <select
               className="w-full bg-white text-slate-900 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
               value={selectedJobId}
@@ -207,15 +225,15 @@ export default function LedgerPage() {
               disabled={loading}
             >
               <option value="">Select job</option>
-              {jobs.map((j) => (
+              {filteredJobs.map((j) => (
                 <option key={j.id} value={String(j.id)}>
-                  {j.file_number} — {j.zone}
+                  {j.file_number} — {j.zone}{j.bl_awb ? ` — BL/AWB: ${j.bl_awb}` : ""}
                 </option>
               ))}
             </select>
             {selectedJob ? (
               <div className="mt-1 text-xs text-slate-600">
-                {selectedJob.file_number} • {selectedJob.zone}
+                {selectedJob.file_number} • {selectedJob.zone}{selectedJob.bl_awb ? ` • BL/AWB: ${selectedJob.bl_awb}` : ""}
               </div>
             ) : null}
           </div>
