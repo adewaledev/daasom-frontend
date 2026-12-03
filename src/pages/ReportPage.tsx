@@ -939,6 +939,7 @@ export default function ReportPage() {
                 <button
                   key={s.key}
                   type="button"
+                  onMouseDown={(event) => event.preventDefault()}
                   onClick={() => {
                     setSearchTerm(s.value)
                     setShowSuggestions(false)

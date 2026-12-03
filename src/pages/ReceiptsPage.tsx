@@ -472,6 +472,7 @@ export default function ReceiptsPage() {
                 <button
                   key={suggestion}
                   type="button"
+                  onMouseDown={(event) => event.preventDefault()}
                   onClick={() => {
                     setSearch(suggestion)
                     setShowSuggestions(false)
