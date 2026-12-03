@@ -69,10 +69,9 @@ export default function LedgerPage() {
     const query = jobSearch.trim().toLowerCase()
     if (!query) return jobs
     return jobs.filter((job) =>
-      String(job.id) === selectedJobId ||
       `${job.file_number} ${job.zone} ${job.bl_awb ?? ""}`.toLowerCase().includes(query)
     )
-  }, [jobs, jobSearch, selectedJobId])
+  }, [jobs, jobSearch])
 
   function parseAmt(raw: string | number | undefined | null): number {
     const n = Number(String(raw ?? "").replace(/,/g, "").trim())
@@ -152,6 +151,35 @@ export default function LedgerPage() {
     }
   }
 
+  function selectJob(jobId: string) {
+    setSelectedJobId(jobId)
+    setJobSearch("")
+    setError("")
+    setInfo("")
+    if (jobId) sessionStorage.setItem("ledger_selected_job", jobId)
+    else sessionStorage.removeItem("ledger_selected_job")
+  }
+
+  function searchJobs() {
+    const query = jobSearch.trim().toLowerCase()
+    if (!query) {
+      setInfo("Enter a file number, BL/AWB, or zone to search.")
+      return
+    }
+
+    const exactMatch = jobs.find((job) =>
+      [job.file_number, job.bl_awb]
+        .some((value) => String(value ?? "").trim().toLowerCase() === query)
+    )
+    const match = exactMatch ?? (filteredJobs.length === 1 ? filteredJobs[0] : null)
+    if (match) {
+      selectJob(String(match.id))
+      return
+    }
+
+    setInfo(filteredJobs.length ? "Multiple jobs match. Select one from the results below." : "No jobs match your search.")
+  }
+
   useEffect(() => {
     refreshJobs()
   }, [])
@@ -204,24 +232,56 @@ export default function LedgerPage() {
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-end">
           <div className="md:col-span-2">
             <label className="block text-sm font-semibold text-slate-700 mb-1">Job</label>
-            <input
-              type="search"
-              aria-label="Search ledger jobs by file number or BL/AWB"
-              className="mb-2 w-full bg-white text-slate-900 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
-              value={jobSearch}
-              onChange={(e) => setJobSearch(e.target.value)}
-              placeholder="Search jobs by file number, BL/AWB, or zone..."
-              disabled={loading}
-            />
+            <div className="mb-2 flex gap-2">
+              <input
+                type="search"
+                aria-label="Search ledger jobs by file number or BL/AWB"
+                className="min-w-0 flex-1 bg-white text-slate-900 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                value={jobSearch}
+                onChange={(e) => {
+                  setJobSearch(e.target.value)
+                  setInfo("")
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault()
+                    searchJobs()
+                  }
+                }}
+                placeholder="Search jobs by file number, BL/AWB, or zone..."
+                disabled={loading}
+              />
+              <button
+                type="button"
+                onClick={searchJobs}
+                disabled={loading}
+                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:opacity-50"
+              >
+                Search
+              </button>
+            </div>
+            {jobSearch.trim() ? (
+              <div className="mb-2 max-h-56 overflow-y-auto rounded-lg border border-slate-200 bg-white">
+                {filteredJobs.length ? filteredJobs.slice(0, 8).map((job) => (
+                  <button
+                    key={job.id}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => selectJob(String(job.id))}
+                    className={`block w-full border-b border-slate-100 px-3 py-2 text-left text-sm last:border-b-0 hover:bg-slate-50 ${selectedJobId === String(job.id) ? "bg-blue-50" : ""}`}
+                  >
+                    <span className="font-semibold text-slate-900">{job.file_number}</span>
+                    <span className="ml-2 text-slate-600">{job.zone}</span>
+                    {job.bl_awb ? <span className="ml-2 text-slate-600">BL/AWB: {job.bl_awb}</span> : null}
+                  </button>
+                )) : <p className="px-3 py-2 text-sm text-slate-600">No matching jobs.</p>}
+              </div>
+            ) : null}
             <select
+              aria-label="Select ledger job"
               className="w-full bg-white text-slate-900 border border-slate-200 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
               value={selectedJobId}
-              onChange={(e) => {
-                const id = e.target.value
-                setSelectedJobId(id)
-                if (id) sessionStorage.setItem("ledger_selected_job", id)
-                else sessionStorage.removeItem("ledger_selected_job")
-              }}
+              onChange={(e) => selectJob(e.target.value)}
               disabled={loading}
             >
               <option value="">Select job</option>

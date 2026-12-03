@@ -476,6 +476,7 @@ export default function ReceiptsPage() {
                   onClick={() => {
                     setSearch(suggestion)
                     setShowSuggestions(false)
+                    setShowReceiptList(true)
                   }}
                   className="w-full px-3 py-2 text-left text-sm text-slate-800 hover:bg-slate-100 transition"
                 >
