@@ -34,6 +34,10 @@ const emptyForm: ExpenseForm = {
   status: "DRAFT",
 }
 
+function initialExpenseAttentionFilter(): "all" | "approvals" {
+  return new URLSearchParams(window.location.search).get("attention") === "approvals" ? "approvals" : "all"
+}
+
 function extractErrorMessage(err: any): string {
   const status = err?.response?.status
   const data = err?.response?.data
@@ -98,7 +102,8 @@ export default function ExpensesPage() {
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [search, setSearch] = useState("")
   const [showSuggestions, setShowSuggestions] = useState(false)
-  const [showExpenseList, setShowExpenseList] = useState(false)
+  const [attentionFilter, setAttentionFilter] = useState<"all" | "approvals">(initialExpenseAttentionFilter)
+  const [showExpenseList, setShowExpenseList] = useState(() => initialExpenseAttentionFilter() === "approvals")
   const [currentPage, setCurrentPage] = useState(1)
   const itemsPerPage = 10
 
@@ -122,9 +127,9 @@ export default function ExpensesPage() {
 
   const filteredExpenses = useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return expenses
-
     return expenses.filter((x) => {
+      if (attentionFilter === "approvals" && x.status !== "SUBMITTED") return false
+      if (!q) return true
       const j = jobMap.get(String(x.job))
       return includesQuery(
         [
@@ -141,7 +146,7 @@ export default function ExpensesPage() {
         q,
       )
     })
-  }, [expenses, jobMap, search])
+  }, [attentionFilter, expenses, jobMap, search])
 
   const searchSuggestions = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -194,6 +199,10 @@ export default function ExpensesPage() {
   }, [search])
 
   useEffect(() => {
+    setCurrentPage(1)
+  }, [attentionFilter])
+
+  useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
   }, [currentPage, totalPages])
 
@@ -240,6 +249,13 @@ export default function ExpensesPage() {
     setEditing(null)
     setForm(emptyForm)
     setShowForm(true)
+  }
+
+  function clearAttentionFilter() {
+    setAttentionFilter("all")
+    const url = new URL(window.location.href)
+    url.searchParams.delete("attention")
+    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`)
   }
 
   async function refreshInvoiceTotalsForJob(jobId: string) {
@@ -351,6 +367,15 @@ export default function ExpensesPage() {
         title="Expenses"
         description="Create and track expenses per job. Status: Draft → Submitted → Approved."
       />
+
+      {attentionFilter === "approvals" ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span>Showing submitted expenses awaiting approval.</span>
+          <button type="button" onClick={clearAttentionFilter} className="font-semibold underline underline-offset-2">
+            Clear filter
+          </button>
+        </div>
+      ) : null}
 
       <SearchPanel>
         <div className="relative w-full md:max-w-xl">
@@ -636,7 +661,7 @@ export default function ExpensesPage() {
         ) : expenses.length === 0 ? (
           <EmptyState message="No expenses yet." />
         ) : filteredExpenses.length === 0 ? (
-          <EmptyState message="No expenses match your search." />
+          <EmptyState message={attentionFilter === "approvals" ? "No expenses are awaiting approval." : "No expenses match your search."} />
         ) : (
           <>
             <div className="space-y-2 p-3 sm:hidden">

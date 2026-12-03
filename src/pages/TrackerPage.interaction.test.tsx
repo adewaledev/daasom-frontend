@@ -35,6 +35,7 @@ describe("TrackerPage interaction", () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    window.history.replaceState({}, "", "/")
 
     listTrackerJobsMock.mockResolvedValue([
       {
@@ -56,7 +57,7 @@ describe("TrackerPage interaction", () => {
         client_code: "CL002",
         client_name: "Other Client",
         zone: "FREE",
-        tracker_completed: false,
+        tracker_completed: true,
         tracker_completed_at: null,
         tracker_completed_by: null,
         tracker_entries: [],
@@ -123,5 +124,19 @@ describe("TrackerPage interaction", () => {
 
     expect(await screen.findByText("FILE-001 — Acme Client")).toBeTruthy()
     expect(listTrackerEntriesMock).toHaveBeenCalledWith("job-001")
+  })
+
+  it("opens the tracker with pending jobs only", async () => {
+    window.history.replaceState({}, "", "/tracker?attention=pending")
+
+    render(<TrackerPage />)
+
+    await waitFor(() => {
+      expect(screen.getByRole("heading", { name: "Jobs (1)" })).toBeTruthy()
+      expect(screen.getAllByText("FILE-001").length).toBeGreaterThan(0)
+      expect(screen.queryByText("FILE-002")).toBeNull()
+    })
+
+    expect(screen.getByText("Showing jobs still open in the tracker.")).toBeTruthy()
   })
 })

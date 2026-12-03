@@ -61,6 +61,10 @@ const emptyTrackerOptions: TrackerOptionsResponse = {
   next_step_options: [],
 }
 
+function initialTrackerAttentionFilter(): "all" | "pending" {
+  return new URLSearchParams(window.location.search).get("attention") === "pending" ? "pending" : "all"
+}
+
 function mergeOptions(options: string[], currentValue?: string) {
   const values = new Set(options.filter(Boolean))
   if (currentValue?.trim()) values.add(currentValue.trim())
@@ -103,8 +107,8 @@ export default function TrackerPage() {
   const [editingForm, setEditingForm] = useState<NewEntryForm>(emptyForm)
   const [globalOptions, setGlobalOptions] = useState<TrackerOptionsResponse>(emptyTrackerOptions)
 
-  const [trackerStatusFilter, setTrackerStatusFilter] = useState<"all" | "pending" | "completed">("all")
-  const [showJobsList, setShowJobsList] = useState(false)
+  const [trackerStatusFilter, setTrackerStatusFilter] = useState<"all" | "pending" | "completed">(initialTrackerAttentionFilter)
+  const [showJobsList, setShowJobsList] = useState(() => initialTrackerAttentionFilter() === "pending")
   const [jobsCurrentPage, setJobsCurrentPage] = useState(1)
   const [entriesCurrentPage, setEntriesCurrentPage] = useState(1)
   const itemsPerPage = 10
@@ -288,6 +292,13 @@ export default function TrackerPage() {
     setShowJobsList(false)
   }
 
+  function clearAttentionFilter() {
+    setTrackerStatusFilter("all")
+    const url = new URL(window.location.href)
+    url.searchParams.delete("attention")
+    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`)
+  }
+
   async function addEntry() {
     if (!selectedJobId) return
     if (!canWriteTracker) {
@@ -468,6 +479,15 @@ export default function TrackerPage() {
       {info && (
         <AlertBanner tone="info" message={info} className="rounded-2xl p-4" />
       )}
+
+      {trackerStatusFilter === "pending" ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span>Showing jobs still open in the tracker.</span>
+          <button type="button" onClick={clearAttentionFilter} className="font-semibold underline underline-offset-2">
+            Clear filter
+          </button>
+        </div>
+      ) : null}
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 space-y-4 shadow-sm">
         <div className="flex gap-3 items-center relative">

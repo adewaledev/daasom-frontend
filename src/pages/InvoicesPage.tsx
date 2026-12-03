@@ -3,6 +3,8 @@ import type { Job } from "../api/jobs"
 import { listJobs } from "../api/jobs"
 import type { Expense } from "../api/expenses"
 import { listExpenses } from "../api/expenses"
+import type { Receipt } from "../api/receipts"
+import { listReceipts } from "../api/receipts"
 import type { Invoice, InvoiceStatus } from "../api/invoices"
 import {
   createInvoice,
@@ -33,6 +35,18 @@ type InvoiceForm = {
   due_date: string
   notes: string
   invoice_amount: string
+}
+
+type InvoiceAttentionFilter = "all" | "overdue" | "uncollected"
+
+function initialInvoiceAttentionFilter(): InvoiceAttentionFilter {
+  const attention = new URLSearchParams(window.location.search).get("attention")
+  return attention === "overdue" || attention === "uncollected" ? attention : "all"
+}
+
+function amountNumber(value: unknown): number {
+  const amount = Number(String(value ?? "").replace(/,/g, "").trim())
+  return Number.isFinite(amount) ? amount : 0
 }
 
 const emptyForm: InvoiceForm = {
@@ -136,10 +150,12 @@ export default function InvoicesPage() {
   const { can, roleLabel } = useAuth()
   const [jobs, setJobs] = useState<Job[]>([])
   const [invoices, setInvoices] = useState<Invoice[]>([])
+  const [receipts, setReceipts] = useState<Receipt[]>([])
   const [expenses, setExpenses] = useState<Expense[]>([])
   const [search, setSearch] = useState("")
   const [showSuggestions, setShowSuggestions] = useState(false)
-  const [showInvoiceList, setShowInvoiceList] = useState(false)
+  const [attentionFilter, setAttentionFilter] = useState<InvoiceAttentionFilter>(initialInvoiceAttentionFilter)
+  const [showInvoiceList, setShowInvoiceList] = useState(() => initialInvoiceAttentionFilter() !== "all")
   const [currentPage, setCurrentPage] = useState(1)
   const itemsPerPage = 10
 
@@ -174,6 +190,15 @@ export default function InvoicesPage() {
     return totals
   }, [expenses])
 
+  const receiptTotalsByInvoice = useMemo(() => {
+    const totals = new Map<string, number>()
+    for (const receipt of receipts) {
+      const invoiceId = String(receipt.invoice)
+      totals.set(invoiceId, (totals.get(invoiceId) ?? 0) + amountNumber(receipt.amount))
+    }
+    return totals
+  }, [receipts])
+
   function getExpenseTotalForInvoice(invoice: Invoice): string {
     const jobId = String(invoice.job)
     const computed = expenseTotalsByJob.get(jobId)
@@ -183,9 +208,32 @@ export default function InvoicesPage() {
 
   const filteredInvoices = useMemo(() => {
     const q = search.trim().toLowerCase()
-    if (!q) return invoices
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
 
     return invoices.filter((x) => {
+      if (attentionFilter === "overdue") {
+        const dueDate = x.due_date ? new Date(x.due_date) : null
+        const outstanding = amountNumber(x.invoice_amount ?? x.grand_total) -
+          (receiptTotalsByInvoice.get(String(x.id)) ?? 0)
+        if (
+          x.status === "PAID" ||
+          x.status === "VOID" ||
+          !dueDate ||
+          !Number.isFinite(dueDate.getTime()) ||
+          dueDate.getTime() >= today.getTime() ||
+          outstanding <= 0
+        ) return false
+      } else if (attentionFilter === "uncollected") {
+        const outstanding = amountNumber(x.invoice_amount ?? x.grand_total) -
+          (receiptTotalsByInvoice.get(String(x.id)) ?? 0)
+        if (
+          (x.status !== "ISSUED" && x.status !== "PARTIALLY_PAID") ||
+          outstanding <= 0
+        ) return false
+      }
+
+      if (!q) return true
       const j = jobMap.get(String(x.job))
       return includesQuery(
         [
@@ -201,7 +249,7 @@ export default function InvoicesPage() {
         q,
       )
     })
-  }, [invoices, jobMap, search])
+  }, [attentionFilter, invoices, jobMap, receiptTotalsByInvoice, search])
 
   const searchSuggestions = useMemo(() => {
     const q = search.trim().toLowerCase()
@@ -254,6 +302,10 @@ export default function InvoicesPage() {
   }, [search])
 
   useEffect(() => {
+    setCurrentPage(1)
+  }, [attentionFilter])
+
+  useEffect(() => {
     if (currentPage > totalPages) setCurrentPage(totalPages)
   }, [currentPage, totalPages])
 
@@ -262,10 +314,11 @@ export default function InvoicesPage() {
     setInfo("")
     setLoading(true)
     try {
-      const [j, inv, ex] = await Promise.all([listJobs(), listInvoices(), listExpenses()])
+      const [j, inv, ex, rec] = await Promise.all([listJobs(), listInvoices(), listExpenses(), listReceipts()])
       setJobs(j)
       setInvoices(inv)
       setExpenses(ex)
+      setReceipts(rec)
     } catch (err: any) {
       setError(extractErrorMessage(err) || "Failed to load invoices.")
     } finally {
@@ -326,6 +379,13 @@ export default function InvoicesPage() {
     setForm(emptyForm)
     setJobSearch("")
     setShowForm(true)
+  }
+
+  function clearAttentionFilter() {
+    setAttentionFilter("all")
+    const url = new URL(window.location.href)
+    url.searchParams.delete("attention")
+    window.history.replaceState({}, "", `${url.pathname}${url.search}${url.hash}`)
   }
 
   function handleJobChange(jobId: string) {
@@ -467,6 +527,17 @@ export default function InvoicesPage() {
         title="Invoices"
         description="One invoice per job. Use actions to issue, mark paid/partial, refresh totals, or void."
       />
+
+      {attentionFilter !== "all" ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span>
+            Showing {attentionFilter === "overdue" ? "overdue invoices with an outstanding balance" : "issued invoices with an outstanding balance"}.
+          </span>
+          <button type="button" onClick={clearAttentionFilter} className="font-semibold underline underline-offset-2">
+            Clear filter
+          </button>
+        </div>
+      ) : null}
 
       <SearchPanel>
         <div className="relative w-full md:max-w-xl">
@@ -716,7 +787,7 @@ export default function InvoicesPage() {
         ) : invoices.length === 0 ? (
           <EmptyState message="No invoices yet." />
         ) : filteredInvoices.length === 0 ? (
-          <EmptyState message="No invoices match your search." />
+          <EmptyState message={attentionFilter !== "all" ? "No invoices match this attention filter." : "No invoices match your search."} />
         ) : (
           <>
             <div className="space-y-2 p-3 sm:hidden">

@@ -158,6 +158,15 @@ describe("HomePage attention metrics", () => {
     expect(screen.getByText("Expense Approvals Pending")).toBeTruthy()
     expect(screen.getByText("Uncollected Invoices")).toBeTruthy()
 
+    expect(screen.getByRole("link", { name: /Review pending jobs/ }).getAttribute("href"))
+      .toBe("/tracker?attention=pending")
+    expect(screen.getByRole("link", { name: /Follow up collections/ }).getAttribute("href"))
+      .toBe("/invoices?attention=overdue")
+    expect(screen.getByRole("link", { name: /Review expense queue/ }).getAttribute("href"))
+      .toBe("/expenses?attention=approvals")
+    expect(screen.getByRole("link", { name: /Review unpaid invoices/ }).getAttribute("href"))
+      .toBe("/invoices?attention=uncollected")
+
     // Values derived from the mocked data.
     expect(screen.getAllByText("2").length).toBeGreaterThan(0)
     expect(screen.getAllByText("1").length).toBeGreaterThan(0)

@@ -2,10 +2,11 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import InvoicesPage from "./InvoicesPage"
 
-const { listJobsMock, listInvoicesMock, listExpensesMock } = vi.hoisted(() => ({
+const { listJobsMock, listInvoicesMock, listExpensesMock, listReceiptsMock } = vi.hoisted(() => ({
   listJobsMock: vi.fn(),
   listInvoicesMock: vi.fn(),
   listExpensesMock: vi.fn(),
+  listReceiptsMock: vi.fn(),
 }))
 
 vi.mock("../api/jobs", () => ({
@@ -14,6 +15,10 @@ vi.mock("../api/jobs", () => ({
 
 vi.mock("../api/expenses", () => ({
   listExpenses: listExpensesMock,
+}))
+
+vi.mock("../api/receipts", () => ({
+  listReceipts: listReceiptsMock,
 }))
 
 vi.mock("../api/invoices", () => ({
@@ -40,6 +45,7 @@ describe("InvoicesPage interaction", () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
+    window.history.replaceState({}, "", "/")
     listJobsMock.mockResolvedValue([
       {
         id: "job-1",
@@ -67,6 +73,7 @@ describe("InvoicesPage interaction", () => {
       },
     ])
     listExpensesMock.mockResolvedValue([])
+    listReceiptsMock.mockResolvedValue([])
   })
 
   it("keeps invoice suggestions selectable when the input loses focus", async () => {
@@ -82,5 +89,42 @@ describe("InvoicesPage interaction", () => {
     fireEvent.click(suggestion)
 
     expect((search as HTMLInputElement).value).toBe("INV-001")
+  })
+
+  it("opens the invoice list filtered to overdue outstanding invoices", async () => {
+    window.history.replaceState({}, "", "/invoices?attention=overdue")
+    listInvoicesMock.mockResolvedValue([
+      { id: "overdue", job: "job-1", invoice_number: "INV-OVERDUE", currency: "NGN", grand_total: "1000", invoice_amount: "1000", status: "ISSUED", due_date: "2020-01-01", notes: "" },
+      { id: "paid", job: "job-1", invoice_number: "INV-PAID", currency: "NGN", grand_total: "1000", invoice_amount: "1000", status: "PAID", due_date: "2020-01-01", notes: "" },
+      { id: "current", job: "job-1", invoice_number: "INV-CURRENT", currency: "NGN", grand_total: "1000", invoice_amount: "1000", status: "ISSUED", due_date: "2999-01-01", notes: "" },
+    ])
+
+    render(<InvoicesPage />)
+
+    expect(await screen.findByText("Showing overdue invoices with an outstanding balance.")).toBeTruthy()
+    expect((await screen.findAllByText("INV-OVERDUE")).length).toBeGreaterThan(0)
+    expect(screen.queryByText("INV-PAID")).toBeNull()
+    expect(screen.queryByText("INV-CURRENT")).toBeNull()
+    expect(screen.getByText("1 of 3")).toBeTruthy()
+  })
+
+  it("filters uncollected invoices and considers recorded payments", async () => {
+    window.history.replaceState({}, "", "/invoices?attention=uncollected")
+    listInvoicesMock.mockResolvedValue([
+      { id: "open", job: "job-1", invoice_number: "INV-OPEN", currency: "NGN", grand_total: "1000", invoice_amount: "1000", status: "ISSUED", due_date: "2999-01-01", notes: "" },
+      { id: "settled", job: "job-1", invoice_number: "INV-SETTLED", currency: "NGN", grand_total: "1000", invoice_amount: "1000", status: "ISSUED", due_date: "2999-01-01", notes: "" },
+      { id: "draft", job: "job-1", invoice_number: "INV-DRAFT", currency: "NGN", grand_total: "1000", invoice_amount: "1000", status: "DRAFT", due_date: "2999-01-01", notes: "" },
+    ])
+    listReceiptsMock.mockResolvedValue([
+      { id: "receipt-1", invoice: "settled", amount: "1000", currency: "NGN" },
+    ])
+
+    render(<InvoicesPage />)
+
+    expect(await screen.findByText("Showing issued invoices with an outstanding balance.")).toBeTruthy()
+    expect((await screen.findAllByText("INV-OPEN")).length).toBeGreaterThan(0)
+    expect(screen.queryByText("INV-SETTLED")).toBeNull()
+    expect(screen.queryByText("INV-DRAFT")).toBeNull()
+    expect(screen.getByText("1 of 3")).toBeTruthy()
   })
 })

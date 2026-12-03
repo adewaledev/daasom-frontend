@@ -283,7 +283,7 @@ export default function HomePage() {
             note={pendingJobCount > 0
               ? "Jobs still open in tracker. Close active milestones to reduce operational backlog."
               : "No pending closures at the moment."}
-            to="/tracker"
+            to="/tracker?attention=pending"
             cta="Review pending jobs"
             tone="amber"
           />
@@ -293,7 +293,7 @@ export default function HomePage() {
             note={overdueInvoiceCount > 0
               ? "Invoices past due date with unpaid balance still outstanding."
               : "No overdue invoices currently detected."}
-            to="/invoices"
+            to="/invoices?attention=overdue"
             cta="Follow up collections"
             tone={overdueInvoiceCount > 0 ? "amber" : "blue"}
           />
@@ -303,7 +303,7 @@ export default function HomePage() {
             note={pendingExpenseApprovalsCount > 0
               ? "Submitted expenses waiting for approval and posting."
               : "No submitted expenses are awaiting approval."}
-            to="/expenses"
+            to="/expenses?attention=approvals"
             cta="Review expense queue"
             tone={pendingExpenseApprovalsCount > 0 ? "amber" : "blue"}
           />
@@ -313,8 +313,8 @@ export default function HomePage() {
             note={uncollectedInvoiceCount > 0
               ? "Issued invoices still carrying an unpaid balance."
               : "All issued invoices are fully collected."}
-            to="/receipts"
-            cta="Post collections"
+            to="/invoices?attention=uncollected"
+            cta="Review unpaid invoices"
             tone={uncollectedInvoiceCount > 0 ? "amber" : "blue"}
           />
         </div>
