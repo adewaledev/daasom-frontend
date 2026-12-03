@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { MemoryRouter } from "react-router-dom"
 import HomePage from "./HomePage"
@@ -112,6 +112,38 @@ describe("HomePage attention metrics", () => {
         created_at: "2026-03-01T10:00:00Z",
         updated_at: "2026-03-01T10:00:00Z",
       },
+      {
+        id: "inv-3",
+        job: "job-003",
+        invoice_number: "INV-003",
+        currency: "NGN",
+        expenses_total: "0",
+        addons_total: "0",
+        grand_total: "3000",
+        invoice_amount: "3000",
+        status: "DRAFT",
+        issued_date: "2026-03-01",
+        due_date: "2026-03-20",
+        notes: "",
+        created_at: "2026-03-01T10:00:00Z",
+        updated_at: "2026-03-01T10:00:00Z",
+      },
+      {
+        id: "inv-4",
+        job: "job-003",
+        invoice_number: "INV-004",
+        currency: "NGN",
+        expenses_total: "0",
+        addons_total: "0",
+        grand_total: "4000",
+        invoice_amount: "4000",
+        status: "DRAFT",
+        issued_date: null,
+        due_date: null,
+        notes: "",
+        created_at: "2026-03-01T10:00:00Z",
+        updated_at: "2026-03-01T10:00:00Z",
+      },
     ])
 
     listReceiptsMock.mockResolvedValue([
@@ -166,6 +198,8 @@ describe("HomePage attention metrics", () => {
       .toBe("/expenses?attention=approvals")
     expect(screen.getByRole("link", { name: /Review unpaid invoices/ }).getAttribute("href"))
       .toBe("/invoices?attention=uncollected")
+    const uncollectedCard = screen.getByRole("link", { name: /Review unpaid invoices/ })
+    expect(within(uncollectedCard).getByText("3")).toBeTruthy()
 
     // Values derived from the mocked data.
     expect(screen.getAllByText("2").length).toBeGreaterThan(0)

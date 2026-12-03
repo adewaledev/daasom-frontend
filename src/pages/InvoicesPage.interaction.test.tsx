@@ -114,6 +114,8 @@ describe("InvoicesPage interaction", () => {
       { id: "open", job: "job-1", invoice_number: "INV-OPEN", currency: "NGN", grand_total: "1000", invoice_amount: "1000", status: "ISSUED", due_date: "2999-01-01", notes: "" },
       { id: "settled", job: "job-1", invoice_number: "INV-SETTLED", currency: "NGN", grand_total: "1000", invoice_amount: "1000", status: "ISSUED", due_date: "2999-01-01", notes: "" },
       { id: "draft", job: "job-1", invoice_number: "INV-DRAFT", currency: "NGN", grand_total: "1000", invoice_amount: "1000", status: "DRAFT", due_date: "2999-01-01", notes: "" },
+      { id: "issued-without-receipts", job: "job-1", invoice_number: "INV-ISSUED-UNPAID", currency: "NGN", grand_total: "1500", invoice_amount: "1500", status: "DRAFT", issued_date: "2025-01-01", due_date: "2999-01-01", notes: "" },
+      { id: "unissued-draft", job: "job-1", invoice_number: "INV-UNISSUED", currency: "NGN", grand_total: "1500", invoice_amount: "1500", status: "DRAFT", issued_date: null, due_date: null, notes: "" },
     ])
     listReceiptsMock.mockResolvedValue([
       { id: "receipt-1", invoice: "settled", amount: "1000", currency: "NGN" },
@@ -123,8 +125,10 @@ describe("InvoicesPage interaction", () => {
 
     expect(await screen.findByText("Showing issued invoices with an outstanding balance.")).toBeTruthy()
     expect((await screen.findAllByText("INV-OPEN")).length).toBeGreaterThan(0)
+    expect((await screen.findAllByText("INV-ISSUED-UNPAID")).length).toBeGreaterThan(0)
     expect(screen.queryByText("INV-SETTLED")).toBeNull()
     expect(screen.queryByText("INV-DRAFT")).toBeNull()
-    expect(screen.getByText("1 of 3")).toBeTruthy()
+    expect(screen.queryByText("INV-UNISSUED")).toBeNull()
+    expect(screen.getByText("2 of 5")).toBeTruthy()
   })
 })

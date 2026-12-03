@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react"
 import { Link } from "react-router-dom"
 import { listExpenses } from "../api/expenses"
 import type { Expense } from "../api/expenses"
+import { invoiceAmountNumber, isIssuedInvoice } from "../utils/invoiceStatus"
 import { listInvoices } from "../api/invoices"
 import type { Invoice } from "../api/invoices"
 import { listReceipts } from "../api/receipts"
@@ -159,8 +160,7 @@ export default function HomePage() {
     const receiptTotalsByInvoice = new Map<string, number>()
     for (const receipt of receipts) {
       const invoiceId = String(receipt.invoice)
-      const amount = Number(receipt.amount ?? 0)
-      receiptTotalsByInvoice.set(invoiceId, (receiptTotalsByInvoice.get(invoiceId) ?? 0) + (Number.isFinite(amount) ? amount : 0))
+      receiptTotalsByInvoice.set(invoiceId, (receiptTotalsByInvoice.get(invoiceId) ?? 0) + invoiceAmountNumber(receipt.amount))
     }
 
     return invoices.filter((invoice) => {
@@ -168,8 +168,7 @@ export default function HomePage() {
       const due = invoice.due_date ? new Date(invoice.due_date) : null
       if (!due || !Number.isFinite(due.getTime())) return false
 
-      const invoiceAmount = Number(invoice.invoice_amount ?? invoice.grand_total ?? 0)
-      const billed = Number.isFinite(invoiceAmount) ? invoiceAmount : 0
+      const billed = invoiceAmountNumber(invoice.invoice_amount ?? invoice.grand_total)
       const received = receiptTotalsByInvoice.get(String(invoice.id)) ?? 0
       const outstanding = billed - received
 
@@ -180,14 +179,12 @@ export default function HomePage() {
     const receiptTotalsByInvoice = new Map<string, number>()
     for (const receipt of receipts) {
       const invoiceId = String(receipt.invoice)
-      const amount = Number(receipt.amount ?? 0)
-      receiptTotalsByInvoice.set(invoiceId, (receiptTotalsByInvoice.get(invoiceId) ?? 0) + (Number.isFinite(amount) ? amount : 0))
+      receiptTotalsByInvoice.set(invoiceId, (receiptTotalsByInvoice.get(invoiceId) ?? 0) + invoiceAmountNumber(receipt.amount))
     }
 
     return invoices.filter((invoice) => {
-      if (!(invoice.status === "ISSUED" || invoice.status === "PARTIALLY_PAID")) return false
-      const invoiceAmount = Number(invoice.invoice_amount ?? invoice.grand_total ?? 0)
-      const billed = Number.isFinite(invoiceAmount) ? invoiceAmount : 0
+      if (!isIssuedInvoice(invoice)) return false
+      const billed = invoiceAmountNumber(invoice.invoice_amount ?? invoice.grand_total)
       const received = receiptTotalsByInvoice.get(String(invoice.id)) ?? 0
       return billed - received > 0
     }).length

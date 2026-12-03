@@ -26,6 +26,7 @@ import PaginationControls from "../components/PaginationControls"
 import SearchPanel from "../components/SearchPanel"
 import SurfaceCard from "../components/SurfaceCard"
 import { useAuth } from "../state/auth"
+import { invoiceAmountNumber, isIssuedInvoice } from "../utils/invoiceStatus"
 
 type InvoiceForm = {
   job: string
@@ -42,11 +43,6 @@ type InvoiceAttentionFilter = "all" | "overdue" | "uncollected"
 function initialInvoiceAttentionFilter(): InvoiceAttentionFilter {
   const attention = new URLSearchParams(window.location.search).get("attention")
   return attention === "overdue" || attention === "uncollected" ? attention : "all"
-}
-
-function amountNumber(value: unknown): number {
-  const amount = Number(String(value ?? "").replace(/,/g, "").trim())
-  return Number.isFinite(amount) ? amount : 0
 }
 
 const emptyForm: InvoiceForm = {
@@ -194,7 +190,7 @@ export default function InvoicesPage() {
     const totals = new Map<string, number>()
     for (const receipt of receipts) {
       const invoiceId = String(receipt.invoice)
-      totals.set(invoiceId, (totals.get(invoiceId) ?? 0) + amountNumber(receipt.amount))
+      totals.set(invoiceId, (totals.get(invoiceId) ?? 0) + invoiceAmountNumber(receipt.amount))
     }
     return totals
   }, [receipts])
@@ -214,7 +210,7 @@ export default function InvoicesPage() {
     return invoices.filter((x) => {
       if (attentionFilter === "overdue") {
         const dueDate = x.due_date ? new Date(x.due_date) : null
-        const outstanding = amountNumber(x.invoice_amount ?? x.grand_total) -
+        const outstanding = invoiceAmountNumber(x.invoice_amount ?? x.grand_total) -
           (receiptTotalsByInvoice.get(String(x.id)) ?? 0)
         if (
           x.status === "PAID" ||
@@ -225,10 +221,10 @@ export default function InvoicesPage() {
           outstanding <= 0
         ) return false
       } else if (attentionFilter === "uncollected") {
-        const outstanding = amountNumber(x.invoice_amount ?? x.grand_total) -
+        const outstanding = invoiceAmountNumber(x.invoice_amount ?? x.grand_total) -
           (receiptTotalsByInvoice.get(String(x.id)) ?? 0)
         if (
-          (x.status !== "ISSUED" && x.status !== "PARTIALLY_PAID") ||
+          !isIssuedInvoice(x) ||
           outstanding <= 0
         ) return false
       }
